@@ -1,14 +1,24 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Админка ключей</title>
-<style>body{font-family:sans-serif;max-width:720px;margin:30px auto;padding:0 15px;background:#111;color:#eee}input,button{padding:9px;margin:4px;border-radius:6px;border:1px solid #444;background:#222;color:#eee}button{background:#4a6cf7;cursor:pointer}td{padding:6px;border-bottom:1px solid #333;word-break:break-all}.d{background:#c33}pre{background:#222;padding:10px;white-space:pre-wrap}</style></head><body>
-<h2>🔑 Админка ключей</h2>
-<input id="p" type="password" placeholder="Пароль админа"><button onclick="load()">Войти</button>
-<div id="a" hidden><h3>Новый ключ</h3><input id="n" placeholder="Название (например: сайт)"><button onclick="add()">Создать</button><pre id="new"></pre>
-<h3>Ключи</h3><table id="t"></table>
-<h3>Тест</h3><select id="m"><option>small</option><option selected>medium</option><option>large</option></select><input id="tk" placeholder="ключ"><input id="msg" placeholder="Сообщение" value="Привет!"><button onclick="test()">Отправить</button><pre id="out"></pre></div>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Панель</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:30px auto;padding:0 15px;background:#111;color:#eee}input,button,select{padding:9px;margin:4px;border-radius:6px;border:1px solid #444;background:#222;color:#eee}button{background:#4a6cf7;cursor:pointer}td{padding:6px;border-bottom:1px solid #333;word-break:break-all}.d{background:#c33}pre{background:#222;padding:10px;white-space:pre-wrap}.box{border:1px solid #333;border-radius:10px;padding:10px 15px;margin:15px 0}</style></head><body>
+<div id="L"><h2>🔐 Вход</h2><input id="lg" placeholder="Логин"><input id="pw" type="password" placeholder="Пароль"><button onclick="login()">Войти</button></div>
+<div id="A" hidden>
+<h2>Привет, <span id="who"></span> <button class=d onclick="location.reload()">Выйти</button></h2>
+<div id="st"></div>
+<div class=box><h3>🔑 Мои ключи</h3><input id="n" placeholder="Название ключа"><button onclick="addKey()">Создать</button><pre id="nk" hidden></pre><table id="kt"></table></div>
+<div class=box id="UB" hidden><h3>👥 Аккаунты</h3><input id="ul" placeholder="Логин"><input id="up" placeholder="Пароль"><select id="ur"><option value="user">Пользователь</option><option value="admin">Админ</option></select><button onclick="addUser()">Добавить</button><table id="ut"></table></div>
+<div class=box><h3>🧪 Тест</h3><select id="m"><option>small</option><option selected>medium</option><option>large</option></select><input id="tk" placeholder="ключ"><input id="msg" value="Привет!"><button onclick="test()">Отправить</button><pre id="out"></pre></div>
+</div>
 <script>
-const h=()=>({'x-admin':p.value,'Content-Type':'application/json'});
-async function load(){const r=await fetch('/admin/keys',{headers:h()});if(!r.ok)return alert('Неверный пароль');a.hidden=false;const k=await r.json();t.innerHTML=Object.entries(k).map(([key,v])=>`<tr><td>${v.name}</td><td>${key}</td><td>${v.uses} запр.</td><td><button class=d onclick="del('${key}')">Удалить</button></td></tr>`).join('')||'<tr><td>Пока нет ключей</td></tr>'}
-async function add(){const r=await(await fetch('/admin/keys',{method:'POST',headers:h(),body:JSON.stringify({name:n.value})})).json();document.getElementById('new').textContent='Ключ: '+r.key;tk.value=r.key;load()}
-async function del(k){if(confirm('Удалить?')){await fetch('/admin/keys/'+k,{method:'DELETE',headers:h()});load()}}
-async function test(){out.textContent='Жду...';const r=await(await fetch('/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+tk.value,'Content-Type':'application/json'},body:JSON.stringify({model:m.value,messages:[{role:'user',content:msg.value}]})})).json();out.textContent=r.choices?r.choices[0].message.content:JSON.stringify(r)}
+let T='',R='';
+const api=async(u,o={})=>{const r=await fetch(u,{...o,headers:{'x-token':T,'Content-Type':'application/json'}});const j=await r.json();if(!r.ok)throw j.error;return j};
+async function login(){try{const j=await(await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:lg.value,password:pw.value})})).json();if(!j.token)return alert(j.error);T=j.token;R=j.role;who.textContent=j.login+' ('+(R=='admin'?'админ':'пользователь')+')';L.hidden=true;A.hidden=false;UB.hidden=R!='admin';refresh()}catch(e){alert(e)}}
+async function refresh(){
+ const s=await api('/api/status');st.innerHTML='Ключ OpenRouter на сервере: <b>'+s.openrouter+'</b>';
+ const k=await api('/api/keys');kt.innerHTML=Object.entries(k).map(([key,v])=>`<tr><td>${v.name}</td><td>${key}</td><td>${v.owner}</td><td>${v.uses} запр.</td><td><button class=d onclick="delKey('${key}')">Удалить</button></td></tr>`).join('')||'<tr><td>Пока нет ключей</td></tr>';
+ if(R=='admin'){const u=await api('/api/users');ut.innerHTML=u.map(x=>`<tr><td>${x.login}</td><td>${x.role=='admin'?'Админ':'Пользователь'}</td><td><button class=d onclick="delUser('${x.login}')">Удалить</button></td></tr>`).join('')}}
+async function addKey(){const j=await api('/api/keys',{method:'POST',body:JSON.stringify({name:n.value})});nk.hidden=false;nk.textContent='Ключ: '+j.key;tk.value=j.key;refresh()}
+async function delKey(k){if(confirm('Удалить ключ?')){await api('/api/keys/'+k,{method:'DELETE'});refresh()}}
+async function addUser(){try{await api('/api/users',{method:'POST',body:JSON.stringify({login:ul.value,password:up.value,role:ur.value})});ul.value=up.value='';refresh()}catch(e){alert(e)}}
+async function delUser(l){if(confirm('Удалить '+l+'?')){try{await api('/api/users/'+encodeURIComponent(l),{method:'DELETE'});refresh()}catch(e){alert(e)}}}
+async function test(){out.textContent='Жду...';const r=await(await fetch('/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+tk.value,'Content-Type':'application/json'},body:JSON.stringify({model:m.value,messages:[{role:'user',content:msg.value}]})})).json();out.textContent=r.choices?r.choices[0].message.content:JSON.stringify(r);refresh()}
 </script></body></html>
