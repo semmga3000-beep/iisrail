@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Админка ключей</title>
+<style>body{font-family:sans-serif;max-width:720px;margin:30px auto;padding:0 15px;background:#111;color:#eee}input,button{padding:9px;margin:4px;border-radius:6px;border:1px solid #444;background:#222;color:#eee}button{background:#4a6cf7;cursor:pointer}td{padding:6px;border-bottom:1px solid #333;word-break:break-all}.d{background:#c33}pre{background:#222;padding:10px;white-space:pre-wrap}</style></head><body>
+<h2>🔑 Админка ключей</h2>
+<input id="p" type="password" placeholder="Пароль админа"><button onclick="load()">Войти</button>
+<div id="a" hidden><h3>Новый ключ</h3><input id="n" placeholder="Название (например: сайт)"><button onclick="add()">Создать</button><pre id="new"></pre>
+<h3>Ключи</h3><table id="t"></table>
+<h3>Тест</h3><select id="m"><option>small</option><option selected>medium</option><option>large</option></select><input id="tk" placeholder="ключ"><input id="msg" placeholder="Сообщение" value="Привет!"><button onclick="test()">Отправить</button><pre id="out"></pre></div>
+<script>
+const h=()=>({'x-admin':p.value,'Content-Type':'application/json'});
+async function load(){const r=await fetch('/admin/keys',{headers:h()});if(!r.ok)return alert('Неверный пароль');a.hidden=false;const k=await r.json();t.innerHTML=Object.entries(k).map(([key,v])=>`<tr><td>${v.name}</td><td>${key}</td><td>${v.uses} запр.</td><td><button class=d onclick="del('${key}')">Удалить</button></td></tr>`).join('')||'<tr><td>Пока нет ключей</td></tr>'}
+async function add(){const r=await(await fetch('/admin/keys',{method:'POST',headers:h(),body:JSON.stringify({name:n.value})})).json();document.getElementById('new').textContent='Ключ: '+r.key;tk.value=r.key;load()}
+async function del(k){if(confirm('Удалить?')){await fetch('/admin/keys/'+k,{method:'DELETE',headers:h()});load()}}
+async function test(){out.textContent='Жду...';const r=await(await fetch('/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+tk.value,'Content-Type':'application/json'},body:JSON.stringify({model:m.value,messages:[{role:'user',content:msg.value}]})})).json();out.textContent=r.choices?r.choices[0].message.content:JSON.stringify(r)}
+</script></body></html>
